@@ -1,0 +1,135 @@
+[
+    {
+        "id": "sistema_riego_tab",
+        "type": "tab",
+        "label": "Sistema Riego",
+        "disabled": false,
+        "info": ""
+    },
+    {
+        "id": "dash_base",
+        "type": "ui-base",
+        "name": "Dashboard Riego",
+        "path": "/dashboard",
+        "appIcon": "",
+        "includeClientData": true,
+        "acceptsClientConfig": [
+            "ui-notification",
+            "ui-control"
+        ],
+        "showPathInSidebar": false,
+        "navigationStyle": "default",
+        "titleBarStyle": "default"
+    },
+    {
+        "id": "dash_theme",
+        "type": "ui-theme",
+        "name": "Theme",
+        "colors": {
+            "surface": "#ffffff",
+            "primary": "#0094CE",
+            "bgPage": "#eeeeee",
+            "groupBg": "#ffffff",
+            "groupOutline": "#cccccc"
+        }
+    },
+    {
+        "id": "dash_page",
+        "type": "ui-page",
+        "name": "Principal",
+        "ui": "dash_base",
+        "path": "/page1",
+        "icon": "home",
+        "layout": "grid",
+        "theme": "dash_theme",
+        "order": 1
+    },
+    {
+        "id": "group_estado",
+        "type": "ui-group",
+        "name": "Estado Riego",
+        "page": "dash_page",
+        "width": "12",
+        "order": 1
+    },
+    {
+        "id": "sensor_inject",
+        "type": "inject",
+        "z": "sistema_riego_tab",
+        "name": "Leer cada 2s",
+        "props": [
+            {
+                "p": "payload",
+                "v": "0",
+                "vt": "num"
+            }
+        ],
+        "repeat": "2",
+        "once": false,
+        "x": 80,
+        "y": 60,
+        "wires": [
+            [
+                "sensor_func"
+            ]
+        ]
+    },
+    {
+        "id": "sensor_func",
+        "type": "function",
+        "z": "sistema_riego_tab",
+        "name": "Sensor Humedad",
+        "func": "msg.payload = Math.round((20 + Math.random() * 70) * 10) / 10;\nreturn msg;",
+        "outputs": 1,
+        "x": 270,
+        "y": 60,
+        "wires": [
+            [
+                "control_logic"
+            ]
+        ]
+    },
+    {
+        "id": "control_logic",
+        "type": "function",
+        "z": "sistema_riego_tab",
+        "name": "Control ON/OFF",
+        "func": "const umbral_on = 30;\nconst umbral_off = 70;\nlet estado = context.get('riego') || false;\nconst humedad = msg.payload;\n\nif (!estado && humedad < umbral_on) {\n    estado = true;\n    node.send([{ payload: 'RIEGO ENCENDIDO ✓' }, null]);\n} else if (estado && humedad > umbral_off) {\n    estado = false;\n    node.send([null, { payload: 'RIEGO APAGADO ✗' }]);\n} else {\n    node.send([null, null]);\n}\n\ncontext.set('riego', estado);\nreturn;",
+        "outputs": 2,
+        "x": 480,
+        "y": 60,
+        "wires": [
+            [
+                "debug_on"
+            ],
+            [
+                "debug_off"
+            ]
+        ]
+    },
+    {
+        "id": "debug_on",
+        "type": "debug",
+        "z": "sistema_riego_tab",
+        "name": "ON",
+        "x": 650,
+        "y": 40,
+        "wires": []
+    },
+    {
+        "id": "debug_off",
+        "type": "debug",
+        "z": "sistema_riego_tab",
+        "name": "OFF",
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 650,
+        "y": 80,
+        "wires": []
+    }
+]
