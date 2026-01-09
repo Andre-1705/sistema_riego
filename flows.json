@@ -4,59 +4,14 @@
         "type": "tab",
         "label": "Sistema Riego",
         "disabled": false,
-        "info": ""
-    },
-    {
-        "id": "dash_base",
-        "type": "ui-base",
-        "name": "Dashboard Riego",
-        "path": "/dashboard",
-        "appIcon": "",
-        "includeClientData": true,
-        "acceptsClientConfig": [
-            "ui-notification",
-            "ui-control"
-        ],
-        "showPathInSidebar": false,
-        "navigationStyle": "default",
-        "titleBarStyle": "default"
-    },
-    {
-        "id": "dash_theme",
-        "type": "ui-theme",
-        "name": "Theme",
-        "colors": {
-            "surface": "#ffffff",
-            "primary": "#0094CE",
-            "bgPage": "#eeeeee",
-            "groupBg": "#ffffff",
-            "groupOutline": "#cccccc"
-        }
-    },
-    {
-        "id": "dash_page",
-        "type": "ui-page",
-        "name": "Principal",
-        "ui": "dash_base",
-        "path": "/page1",
-        "icon": "home",
-        "layout": "grid",
-        "theme": "dash_theme",
-        "order": 1
-    },
-    {
-        "id": "group_estado",
-        "type": "ui-group",
-        "name": "Estado Riego",
-        "page": "dash_page",
-        "width": "12",
-        "order": 1
+        "info": "Flujo principal del sistema de riego automático. Controla la bomba de agua basada en la humedad del suelo con umbrales configurables (ON: 30%, OFF: 70%). Incluye sensor simulado, lógica de control y visualización en dashboard."
     },
     {
         "id": "sensor_inject",
         "type": "inject",
         "z": "sistema_riego_tab",
         "name": "Leer cada 2s",
+        "info": "Inyector que genera un evento cada 2 segundos para simular la lectura periódica del sensor de humedad del suelo.",
         "props": [
             {
                 "p": "payload",
@@ -79,23 +34,43 @@
         "type": "function",
         "z": "sistema_riego_tab",
         "name": "Sensor Humedad",
+        "info": "Simula la lectura del sensor de humedad generando un valor aleatorio entre 20% y 90%. En producción, leer del sensor real.",
         "func": "msg.payload = Math.round((20 + Math.random() * 70) * 10) / 10;\nreturn msg;",
         "outputs": 1,
         "x": 270,
         "y": 60,
         "wires": [
             [
-                "control_logic"
+                "control_logic",
+                "text_humedad"
             ]
         ]
+    },
+    {
+        "id": "text_humedad",
+        "type": "ui_text",
+        "z": "sistema_riego_tab",
+        "name": "Humedad Actual",
+        "info": "Indicador de humedad que muestra el % del suelo en tiempo real.",
+        "group": "group_estado",
+        "order": 1,
+        "width": "6",
+        "height": "2",
+        "format": "Humedad: {{msg.payload}}%",
+        "layout": "row-center",
+        "className": "",
+        "x": 480,
+        "y": 120,
+        "wires": []
     },
     {
         "id": "control_logic",
         "type": "function",
         "z": "sistema_riego_tab",
         "name": "Control ON/OFF",
-        "func": "const umbral_on = 30;\nconst umbral_off = 70;\nlet estado = context.get('riego') || false;\nconst humedad = msg.payload;\n\nif (!estado && humedad < umbral_on) {\n    estado = true;\n    node.send([{ payload: 'RIEGO ENCENDIDO ✓' }, null]);\n} else if (estado && humedad > umbral_off) {\n    estado = false;\n    node.send([null, { payload: 'RIEGO APAGADO ✗' }]);\n} else {\n    node.send([null, null]);\n}\n\ncontext.set('riego', estado);\nreturn;",
-        "outputs": 2,
+        "info": "Lógica de control con histéresis: enciende la bomba cuando humedad < 30%, apaga cuando > 70%. Mantiene estado en contexto para evitar oscilaciones. Envía mensajes a debug y actualiza indicadores.",
+        "func": "const umbral_on = 30;\nconst umbral_off = 70;\nlet estado = context.get('riego') || false;\nconst humedad = msg.payload;\n\nif (!estado && humedad < umbral_on) {\n    estado = true;\n    node.send([{ payload: 'RIEGO ENCENDIDO ✓' }, null, { payload: true }]);\n} else if (estado && humedad > umbral_off) {\n    estado = false;\n    node.send([null, { payload: 'RIEGO APAGADO ✗' }, { payload: false }]);\n} else {\n    node.send([null, null, { payload: estado }]);\n}\n\ncontext.set('riego', estado);\nreturn;",
+        "outputs": 3,
         "x": 480,
         "y": 60,
         "wires": [
@@ -104,14 +79,35 @@
             ],
             [
                 "debug_off"
+            ],
+            [
+                "text_estado"
             ]
         ]
+    },
+    {
+        "id": "text_estado",
+        "type": "ui_text",
+        "z": "sistema_riego_tab",
+        "name": "Estado Riego",
+        "info": "Indicador que muestra el estado actual: 'ACTIVO 💧' en verde cuando la bomba está encendida, 'INACTIVO' en gris cuando está apagada.",
+        "group": "group_estado",
+        "order": 2,
+        "width": "6",
+        "height": "2",
+        "format": "{{msg.payload ? 'ACTIVO 💧' : 'INACTIVO'}}",
+        "layout": "row-center",
+        "className": "",
+        "x": 680,
+        "y": 120,
+        "wires": []
     },
     {
         "id": "debug_on",
         "type": "debug",
         "z": "sistema_riego_tab",
         "name": "ON",
+        "info": "Nodo de depuración para registrar en consola cuando se activa la bomba (mensaje: 'RIEGO ENCENDIDO ✓').",
         "x": 650,
         "y": 40,
         "wires": []
@@ -121,6 +117,7 @@
         "type": "debug",
         "z": "sistema_riego_tab",
         "name": "OFF",
+        "info": "Nodo de depuración para registrar en la barra lateral cuando se desactiva la bomba (mensaje: 'RIEGO APAGADO ✗').",
         "tosidebar": true,
         "console": false,
         "tostatus": false,
@@ -131,5 +128,24 @@
         "x": 650,
         "y": 80,
         "wires": []
+    },
+    {
+        "id": "group_estado",
+        "type": "ui_group",
+        "name": "Estado Riego",
+        "info": "Grupo que agrupa todos los indicadores de estado del sistema de riego: medidor de humedad, estado actual (activo/inactivo) e indicador LED de la bomba.",
+        "tab": "dashboard_tab",
+        "order": 1,
+        "disp": true,
+        "width": "12",
+        "collapse": false
+    },
+    {
+        "id": "dashboard_tab",
+        "type": "ui_tab",
+        "name": "Principal",
+        "icon": "dashboard",
+        "disabled": false,
+        "hidden": false
     }
 ]
